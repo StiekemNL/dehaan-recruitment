@@ -1,0 +1,2 @@
+import {sections} from './sections';import {logout} from './actions';
+export default function Shell({children}){return <div className="admin-shell"><aside><strong>RECRUITMENT PORTAL</strong><a href="/admin">Dashboard</a>{Object.entries(sections).map(([k,v])=><a key={k} href={'/admin/'+k}>{v.title}</a>)}<form action={logout}><button className="button">Sign out</button></form></aside><div className="admin-content">{children}</div></div>}

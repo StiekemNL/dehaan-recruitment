@@ -1,0 +1,2 @@
+import {login} from '../actions';
+export default async function Login({searchParams}){const p=await searchParams;return <section className="admin-login"><h2>Recruitment portal</h2><p>Restricted staff access</p>{p.error&&<p role="alert">Sign-in failed or access denied.</p>}<form action={login}><label>Email<input type="email" name="email" required autoComplete="username"/></label><label>Password<input type="password" name="password" required autoComplete="current-password"/></label><button className="button">Sign in</button></form></section>}
