@@ -1,1 +1,2 @@
-import {destinations} from '../data';export default function Page(){return <section className="section"><div className="eyebrow">WORK ABROAD</div><h1>Explore destinations.</h1><div className="destinations">{destinations.map((d,i)=><a className={'destination d'+i} key={d[0]} href={'/jobs?country='+d[0]}><small>{d[2]}</small><h3>{d[0]}</h3><p>{d[1]} ↗</p></a>)}</div></section>}
+import {redirect} from 'next/navigation';
+export default function Page(){redirect('/locations')}
