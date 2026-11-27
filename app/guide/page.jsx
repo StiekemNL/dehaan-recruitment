@@ -1,0 +1,1 @@
+export default function Page(){return <section className="section"><div className="eyebrow">CAREER GUIDE</div><h1>Your move starts here.</h1><p>Guides to international careers, relocation and preparing for your next opportunity are coming soon.</p><a className="button" href="/destinations">Explore destinations</a></section>}

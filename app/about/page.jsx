@@ -1,0 +1,1 @@
+export default function Page(){return <section className="section"><div className="eyebrow">ABOUT US</div><h1>People. Places. Possibilities.</h1><p>DeHaanRecruitment LLC focuses on connecting international talent with employers across borders.</p><a className="button" href="/contact">Get in touch</a></section>}

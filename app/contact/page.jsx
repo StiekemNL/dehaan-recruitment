@@ -1,0 +1,1 @@
+export default function Page(){return <section className="section"><div className="eyebrow">CONTACT</div><h1>Start a conversation.</h1><p>Our new recruitment platform is currently in development. Online applications and contact forms will be available after launch.</p></section>}

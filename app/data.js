@@ -1,0 +1,2 @@
+export const jobs=[{id:'dutch-athens',title:'Dutch Customer Experience Specialist',country:'Greece',city:'Athens',language:'Dutch'},{id:'german-malaga',title:'German Customer Support Advisor',country:'Spain',city:'Málaga',language:'German'},{id:'swedish-sofia',title:'Swedish Customer Service Specialist',country:'Bulgaria',city:'Sofia',language:'Swedish'}];
+export const destinations=[['Greece','Athens','37° 58′ N'],['Spain','Málaga','36° 43′ N'],['Portugal','Lisbon','38° 43′ N'],['Bulgaria','Sofia','42° 42′ N']];
