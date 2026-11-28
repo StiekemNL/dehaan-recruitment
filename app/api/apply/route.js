@@ -24,7 +24,7 @@ export async function POST(req){
  const profile={preferred_language:en?'en':'nl'};
  for(const [k,allowed] of Object.entries({native_language:languages.map(x=>x[0]),education_level:education,seniority_level:seniority})){const v=val(k);if(v&&!allowed.includes(v))return fail();if(v)profile[k]=v;}
  if(p.country&&!countries.some(x=>x[0]===p.country))return fail();
- for(const [k,allowed] of Object.entries({other_languages:languages.map(x=>x[0]),preferred_countries:countries.map(x=>x[0])})){const v=[...new Set(f.getAll(k).map(String))];if(v.some(x=>!allowed.includes(x)))return fail();if(v.length)profile[k]=v;}
+ for(const [k,allowed] of Object.entries({other_languages:languages.map(x=>x[0]),preferred_countries:countries.map(x=>x[0])})){const v=[...new Set(f.getAll(k).map(String))];if(v.some(x=>!allowed.includes(x)))return fail();const cleaned=k==='other_languages'?v.filter(x=>x!==profile.native_language):v;if(cleaned.length)profile[k]=cleaned;}
  const years=val('years_of_experience');if(years){if(!/^\d{1,2}$/.test(years)||Number(years)>80)return fail();profile.years_of_experience=Number(years);}
  const date=val('available_from');if(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return fail();profile.available_from=date;}
  const extra=Object.entries(profile).filter(([k])=>k!=='preferred_language').map(([k,v])=>k+': '+v).join('\n');if(extra)p.motivation+='\n'+extra;
