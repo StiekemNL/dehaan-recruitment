@@ -1,0 +1,5 @@
+V7.4 — beperkte update op de aangeleverde V7.2
+Geen SQL-migratie nodig. Bestaande Vercel-variabelen behouden.
+Maak eerst een backup. Kopieer de inhoud naar de bestaande projectmap, behoud .git en lokale instellingen. Commit en push via GitHub Desktop. Controleer Vercel build en test sollicitatie, dubbele sollicitatie, CV, e-mail en admin.
+Wijzigingen: specifieke sollicitatiefouten NL/EN, uitgebreidere juridische pagina's NL/EN, open sollicitatie in gekoppelde admin-keuzelijsten.
+Niet inbegrepen: landenfoto's, talentpool, automatische verwijdering, nieuwe Google Jobs-markup. Bestaande sitemap/robots behouden. Juridische controle en runtime-test blijven nodig.
