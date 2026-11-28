@@ -1,0 +1,1 @@
+{"crons":[{"path":"/api/talent-pool/maintenance","schedule":"0 8 * * *"}]}
