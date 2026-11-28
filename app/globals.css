@@ -12,3 +12,12 @@
 .destinations{grid-template-columns:repeat(3,minmax(0,1fr))}.open-call{background:#edf1f5;border-left:5px solid #e87532}.vacancy-detail h1{font-size:clamp(34px,4vw,60px);max-width:1000px}.vacancy-detail>div:not(.apply-panel){max-width:850px}.footer-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:32px}.footer-grid a{display:block;margin:12px 0;overflow-wrap:anywhere}.footer-grid h3{font-size:18px}.apply-panel{scroll-margin-top:24px}@media(max-width:800px){.destinations,.footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.destinations,.footer-grid{grid-template-columns:1fr}}
 
 .legal-page{max-width:900px;margin:auto}.legal-page h2{font-size:1.45rem;margin-top:2rem}.legal-page p{line-height:1.75}.public-footer a{overflow-wrap:anywhere}@media(max-width:600px){.apply-form input,.apply-form textarea{max-width:100%;min-width:0}.legal-page h1{font-size:2rem}}
+
+/* Homepage country photographs */
+.destination.home-country-photo{position:relative;isolation:isolate;overflow:hidden;background:#101d30;color:#fff;min-height:230px;text-decoration:none;}
+.destination.home-country-photo::before{content:"";position:absolute;inset:0;z-index:-2;background-image:var(--country-photo);background-position:center;background-size:cover;transition:transform .35s ease;}
+.destination.home-country-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(16,29,48,.08) 10%,rgba(16,29,48,.88) 100%);}
+.destination.home-country-photo:hover::before,.destination.home-country-photo:focus-visible::before{transform:scale(1.06);}
+.destination.home-country-photo h3,.destination.home-country-photo p{color:#fff;text-shadow:0 1px 5px #101d30;}
+.destination.home-country-photo:focus-visible{outline:3px solid #e87532;outline-offset:3px;}
+@media(prefers-reduced-motion:reduce){.destination.home-country-photo::before{transition:none;}.destination.home-country-photo:hover::before,.destination.home-country-photo:focus-visible::before{transform:none;}}
