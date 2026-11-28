@@ -1,0 +1,6 @@
+V6.0 – financiële update op V5.3
+Pak uit over de bestaande lokale repository (behoud .git en lokale instellingen).
+Commit en push via GitHub Desktop. Controleer Vercel deployment.
+Geen nieuwe databasekolommen vereist. Controleer wel dat invoices.status de waarden draft, sent, paid, cancelled accepteert voordat definitieve facturen worden gebruikt.
+Test met TEST-2026-001: concept, definitief, deelbetaling, volledige betaling, filter en dashboard. Gebruik geen echte factuur totdat juridische afzender- en betaalgegevens zijn ingevuld en de factuur is gecontroleerd.
+Syntax gecontroleerd; volledige Next.js build en live database niet getest in deze omgeving.
