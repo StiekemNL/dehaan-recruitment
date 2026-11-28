@@ -1,0 +1,4 @@
+1. Maak back-up. Voer V7-MIGRATIE.sql uit in Supabase.
+2. Kopieer projectbestanden naar repository, behoud .git en .env. Commit en push.
+3. Test open sollicitatie en gepubliceerde vacature met test-PDF kleiner dan 4 MB. Controleer kandidaat, sollicitatie en CV in admin. Test dubbele inzending, ongeldige bestanden en toegang zonder login.
+4. Indexering blijft uitgeschakeld tot domeinlivegang. Privacytekst is voorlopig; controleer bewaartermijn, doorgifte en rechten. E-mailmeldingen, robuuste botbescherming en automatische bewaartermijnen zijn nog niet geïmplementeerd. Geen live database/buildtest uitgevoerd.

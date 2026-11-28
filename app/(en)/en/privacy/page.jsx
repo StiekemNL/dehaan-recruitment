@@ -1,0 +1,1 @@
+export default function Page(){return <section className="section"><h1>Privacy notice</h1><p>DeHaanRecruitment LLC processes contact details, CVs and application information to assess recruitment opportunities. Access is restricted to authorised staff. Contact bastiaan@dehaanrecruitment.com for access, correction or deletion requests.</p></section>}

@@ -1,0 +1,1 @@
+export default function Page(){return <section className="section"><h1>Privacyverklaring</h1><p>DeHaanRecruitment LLC verwerkt contactgegevens, CV’s en sollicitatiegegevens om passende vacatures te beoordelen. Alleen bevoegde medewerkers hebben toegang. Voor inzage, correctie of verwijdering kun je contact opnemen via bastiaan@dehaanrecruitment.com.</p></section>}
