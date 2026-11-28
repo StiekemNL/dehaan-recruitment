@@ -1,3 +1,3 @@
 import "./globals.css";
-export const metadata={title:"DeHaan Recruitment | Persoonlijke recruitment",description:"Onafhankelijke recruitment voor kandidaten en werkgevers, nationaal en internationaal.",robots:{index:false,follow:false}};
+export const metadata={title:"DeHaan Recruitment | Persoonlijke recruitment",description:"Onafhankelijke recruitment voor kandidaten en werkgevers, nationaal en internationaal.",metadataBase:new URL("https://dehaanrecruitment.com"),robots:{index:process.env.PUBLIC_INDEXING==="true",follow:process.env.PUBLIC_INDEXING==="true"}};
 export default function Layout({children}){return <html lang="nl"><body>{children}</body></html>}
