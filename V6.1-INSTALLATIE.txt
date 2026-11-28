@@ -1,0 +1,5 @@
+1. Maak een back-up van repository en database. Voer V6.1-MIGRATIE.sql uit in Supabase SQL Editor.
+2. Kopieer de bestanden uit deze ZIP naar de bestaande lokale repository; behoud .git en eventuele lokale .env-bestanden. Commit en push via GitHub Desktop.
+3. Wacht op Vercel Ready. Open /admin/settings en vul bedrijfsadres, EIN en EUR-bankgegevens in.
+4. Test conceptfactuur, definitief maken, PDF NL/EN, deelbetaling, volledige betaling, en toegang zonder login. Verwijder testgegevens pas na controle.
+Factuurnummers worden bij conceptaanmaak toegewezen; nummers kunnen daardoor gaten bevatten. Definitieve factuurgegevens worden vergrendeld; betalingen en notities blijven wijzigbaar. Fiscale behandeling en eventuele creditnota's vereisen afzonderlijke beoordeling. Dashboard en lijsten behouden de bestaande limieten.
