@@ -1,0 +1,5 @@
+1. Backup repository/database. Run V7.1-MIGRATIE.sql in Supabase before deploying.
+2. Copy project files (not .git or local .env), commit and push. Check Vercel build.
+3. Optional email: set RESEND_API_KEY and APPLICATION_FROM_EMAIL (verified sender) in Vercel Production, redeploy. Test delivery. Email failures do not undo applications.
+4. Test open and vacancy application, repeated email, CV access logged out, country filters, mobile layout. Remove test files through admin.
+5. Indexing intentionally blocked; do not connect final domain until privacy, abuse controls and identity verification reviewed. Rate limit is per email, not comprehensive bot protection. Existing candidate records are not overwritten by the V7 RPC, but email ownership is not verified.
