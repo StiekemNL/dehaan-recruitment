@@ -10,7 +10,7 @@ export async function POST(req){
  const origin=req.headers.get('origin'); if(origin!==new URL(req.url).origin)return fail(403);
  let f;try{f=await req.formData()}catch{return fail()}
  const val=k=>String(f.get(k)||'').trim();
- if(val('website')||val('consent')!=='yes')return fail();
+ if(val('website')||val('consent')!=='yes'||(val('pool_only')==='yes'&&val('talent_pool')!=='yes'))return fail();
  const p={};for(const k of ['first_name','last_name','email','phone','city','country','desired_role','motivation','job_id'])p[k]=val(k);
  if(!p.first_name||!p.last_name||!p.phone||!/^\S+@\S+\.\S+$/.test(p.email)||Object.entries(p).some(([k,v])=>v.length>(k==='motivation'?4000:254)))return fail();
  if(p.job_id&&!/^[0-9a-f-]{36}$/i.test(p.job_id))return fail();

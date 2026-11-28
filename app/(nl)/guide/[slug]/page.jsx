@@ -1,0 +1,5 @@
+import {articles} from "../../../components/career-articles";
+import {notFound} from "next/navigation";
+export function generateStaticParams(){return articles.map(a=>({slug:a.slug}))}
+export async function generateMetadata({params}){const {slug}=await params;const a=articles.find(x=>x.slug===slug);if(!a)return {};return {title:a.nl.title+" | DeHaan Recruitment",description:a.nl.intro,alternates:{canonical:"/guide/"+slug,languages:{nl:"/guide/"+slug,en:"/en/guide/"+slug}}}}
+export default async function Page({params}){const {slug}=await params;const a=articles.find(x=>x.slug===slug);if(!a)notFound();const d=a.nl;return <article className="section v8-prose"><a className="textlink" href="/guide">← Carrièretips</a><h1>{d.title}</h1><p>{d.intro}</p><img src={a.image} alt=""/>{d.sections.map(([h,p])=><section key={h}><h2>{h}</h2><p>{p}</p></section>)}<a className="button" href="/jobs">Bekijk vacatures</a> <a className="textlink" href="/talentpool">Meld je aan voor de talentpool</a></article>}
