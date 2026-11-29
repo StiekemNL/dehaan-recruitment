@@ -1,0 +1,5 @@
+1. Maak een databasebackup en voer V8.3-SQL.sql uit in Supabase SQL Editor vóór deployment.
+2. Kopieer de projectbestanden naar de bestaande lokale repository; behoud .git en lokale omgevingsbestanden.
+3. Commit en push via GitHub Desktop. Controleer Vercel build en NL/EN pagina's.
+4. Controleer DHR-RP-001, salarisindicatie, uren, opleiding en sollicitatieformulier. Nieuwe partners vereisen een unieke vacaturecode.
+De referentie blijft intern om partneranonimiteit te behouden. Nieuw-badge: 7 dagen. Geen live database- of buildtest uitgevoerd.
