@@ -46,7 +46,7 @@ const articles = [
   ],
   [
     "Talentpool",
-    "Een afzonderlijke talentpool met opt-in is nog niet beschikbaar via de website. Wij gebruiken de leesbevestiging bij sollicitatie niet als toestemming voor langdurige opname in een talentpool. Indien later afzonderlijke toestemming wordt gevraagd, kun je deze zonder gevolgen voor eerdere rechtmatige verwerking intrekken."
+    "Je kunt bij een sollicitatie vrijwillig kiezen voor opname in de talentpool. Na bevestiging per e-mail geldt je toestemming voor twaalf maanden. Wij gebruiken je gegevens dan om je te benaderen voor passende vacatures. Verlenging vereist opnieuw toestemming. Je kunt je toestemming altijd intrekken via ons contactadres, zonder gevolgen voor eerdere rechtmatige verwerking. Een sollicitatie is ook mogelijk zonder talentpooltoestemming."
   ],
   [
     "Beveiliging",

@@ -46,7 +46,7 @@ const articles = [
   ],
   [
     "Talent pool",
-    "A separate opt-in talent pool is not yet available on the website. We do not treat acknowledgement of this notice as consent to long-term talent pool inclusion. If separate consent is requested in future, it can be withdrawn without affecting earlier lawful processing."
+    "You may voluntarily opt in to the talent pool when applying. After email confirmation, your consent is valid for twelve months. We use your details to contact you about suitable vacancies. Renewal requires fresh consent. You may withdraw consent at any time via our contact address without affecting earlier lawful processing. You can apply without consenting to the talent pool."
   ],
   [
     "Security",
