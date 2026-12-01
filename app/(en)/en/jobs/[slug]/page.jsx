@@ -1,5 +1,53 @@
+
 import VacancyContent from '../../../../components/vacancy-content';
-import {publicJobs} from '../../../../../lib/db';import {notFound} from 'next/navigation';
-export const dynamic='force-dynamic';
-export async function generateMetadata({params}){const {slug}=await params;const [j]=await publicJobs(slug,'en');if(!j)return {};return {title:j.title+' | DeHaan Recruitment',description:(j.description||j.title).slice(0,160),alternates:{canonical:'/en/jobs/'+encodeURIComponent(slug),languages:{nl:'/jobs/'+encodeURIComponent(slug),en:'/en/jobs/'+encodeURIComponent(slug)}}};}
-export default async function Job({params}){const {slug}=await params;const [j]=await publicJobs(slug,'en');if(!j)notFound();const description=[j.description,j.responsibilities,j.requirements,j.benefits].filter(Boolean).join('\n\n');const country=({Netherlands:'NL',Belgium:'BE',Spain:'ES',Greece:'GR',Portugal:'PT',Bulgaria:'BG',Nederland:'NL','België':'BE',Spanje:'ES',Griekenland:'GR',Bulgarije:'BG'})[j.country];const schema=j.published_at&&description&&country&&j.workplace_type!=='remote'?{'@context':'https://schema.org','@type':'JobPosting',title:j.title,description,datePosted:j.published_at,...(j.closing_date?{validThrough:j.closing_date}:{}),hiringOrganization:{'@type':'Organization',name:'confidential'},jobLocation:{'@type':'Place',address:{'@type':'PostalAddress',addressLocality:j.city,addressCountry:country}},url:'https://dehaanrecruitment.com/jobs/'+encodeURIComponent(j.slug)}:null;return <section className="section vacancy-detail">{schema&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,'\\u003c')}}/>}<VacancyContent j={j} en={true}/></section>}
+import { publicJobs } from '../../../../../lib/db';
+import { buildJobSchema } from '../../../../../lib/job-schema';
+import { notFound } from 'next/navigation';
+
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const [j] = await publicJobs(slug, 'en');
+
+  if (!j) return {};
+
+  const base = 'https://www.dehaanrecruitment.com';
+  const path = '/jobs/' + encodeURIComponent(slug);
+
+  return {
+    title: j.title + ' | DeHaan Recruitment',
+    description: (j.description || j.title).slice(0, 160),
+    alternates: {
+      canonical: base + '/en' + path,
+      languages: {
+        nl: base + path,
+        en: base + '/en' + path
+      }
+    }
+  };
+}
+
+export default async function Job({ params }) {
+  const { slug } = await params;
+  const [j] = await publicJobs(slug, 'en');
+
+  if (!j) notFound();
+
+  const schema = buildJobSchema(j, true);
+
+  return (
+    <section className="section vacancy-detail">
+      {schema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(schema).replace(/</g, '\\u003c')
+          }}
+        />
+      )}
+
+      <VacancyContent j={j} en={true} />
+    </section>
+  );
+}
