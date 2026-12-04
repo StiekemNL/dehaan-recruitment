@@ -29,3 +29,5 @@ sections.clients.fields.splice(2,0,['reference_code','Vacaturecode (bijv. RP)'])
 sections.vacancies.fields.splice(sections.vacancies.fields.findIndex(f=>f[0]==='salary_min'),0,['hours_per_week','Uren per week','number'],['salary_type','Salaristype',['range','indicative','fixed','negotiable']],['salary_amount','Salarisbedrag / indicatie','number']);
 
 sections.candidates.fields.push(['max_travel_time','Maximale reistijd (enkele reis)',['15 minuten','30 minuten','45 minuten','60 minuten','90 minuten','120 minuten','Onbeperkt']], ['motivation','Motivatie / Wat zoekt de kandidaat?','textarea'], ['internal_notes','Interne aantekeningen','textarea']);
+
+sections.candidates.fields.push(['preferred_hours','Gewenste uren per week','number'],['active_mediation','Actieve bemiddeling (afgesproken met kandidaat)','checkbox'],['mediation_until','Bemiddeling geldig tot','date']);
