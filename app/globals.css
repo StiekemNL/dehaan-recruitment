@@ -42,3 +42,5 @@
 .job-page-gap{padding:0 8px;}
 @media(max-width:900px){.search.job-filter{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:600px){.search.job-filter{grid-template-columns:1fr;}.job-filter-actions .button{width:auto;}}
+
+.candidate-admin-detail{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:start}.candidate-admin-detail>div{align-content:start}.candidate-admin-detail .detail-long{grid-column:1/-1}.candidate-admin-detail .detail-long strong{white-space:pre-wrap;font-weight:400}.candidate-admin-detail .detail-long{padding:12px;background:#f5f7fa;border-radius:6px}
