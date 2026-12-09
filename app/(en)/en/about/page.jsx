@@ -1,2 +1,23 @@
-export const metadata={"title": "About me | DeHaan Recruitment", "description": "Personal recruitment and practical career advice.", "alternates": {"canonical": "/en/about", "languages": {"nl": "/about", "en": "/en/about"}}};
-export default function Page(){return <><section className="section personal inner"><img src="/images/about.webp" alt="Portrait of the founder"/><div><div className="eyebrow">ABOUT ME / INDEPENDENT RECRUITMENT</div><h1>People first.<br/>Always.</h1><p>I'm Bastiaan de Haan, founder of DeHaanRecruitment. I believe the best recruitment starts with a conversation, an understanding of people and a clear picture of what employers need.</p><p>My experience of living and working across different European countries has shaped my approach to recruitment. Whether you are looking for a role close to home or exploring opportunities abroad, I believe the right match matters more than the distance.</p><a className="button" href="/en/contact">Get in touch ↗</a></div></section><section className="section pale"><h2>Personal by nature. Professional by choice.</h2><div className="cards">{['One dedicated contact','Clear communication','Local knowledge. International reach.'].map(t=><article className="job" key={t}><h3>{t}</h3></article>)}</div></section><section className="section v8-prose"><h2>My background and approach.</h2><p>My background in recruitment, entrepreneurship and hospitality taught me the importance of finding the right people. Living and working in Spain, Bulgaria and Greece also gave me insight into the practical questions of an international career.</p><p>I look beyond a CV. What motivates someone, what working environment suits them and what does an employer actually need? These questions guide my work.</p><h2>Why DeHaanRecruitment?</h2><p>You deal directly with me, with clear agreements and a combination of local knowledge and international opportunities.</p><a className="button" href="/en/contact">Let us get acquainted</a></section></>}
+export const metadata = {"title": "About us | DeHaan Recruitment", "description": "At DeHaan Recruitment, we believe good recruitment starts with a conversation, an understanding of people and insight into what employers need. We connect talent and employers through personal attention, clear communication and national and international opportunities.", "alternates": {"canonical": "/en/about", "languages": {"nl": "/about", "en": "/en/about"}}};
+export default function Page() {
+ return <>
+  <section className="section inner v8-prose">
+   <div className="eyebrow">ABOUT US / INDEPENDENT RECRUITMENT</div>
+   <h1>People first.<br/>Always.</h1>
+   <p>At DeHaan Recruitment, we believe good recruitment starts with a conversation, an understanding of people and insight into what employers need. We connect talent and employers through personal attention, clear communication and national and international opportunities.</p>
+   <a className="button" href="/en/contact">Get in touch ↗</a>
+  </section>
+  <section className="section pale">
+   <h2>Personal by nature. Professional in approach.</h2>
+   <div className="cards">{["Personal attention", "Clear communication", "Local knowledge. International reach."].map(t => <article className="job" key={t}><h3>{t}</h3></article>)}</div>
+  </section>
+  <section className="section">
+   <h2>Meet our team.</h2>
+   <div className="about-team">
+    <article><img src="/images/about.webp" alt="Bastiaan de Haan"/><h3>Bastiaan de Haan</h3><div className="about-role">Founder &amp; Managing Director</div><p>Bastiaan focuses on recruitment, client relationships and the development of DeHaan Recruitment. His background in recruitment, entrepreneurship and hospitality and his experience across Europe shape his approach.</p></article>
+    <article><img src="/images/yolanda.webp" alt="Illustrative AI portrait"/><small>Illustrative AI portrait</small><h3>Yolanda de Haan</h3><div className="about-role">Marketing &amp; Business Support Coordinator</div><p>Yolanda focuses on networking, marketing, online visibility and administrative support. She supports the daily operations and further development of DeHaan Recruitment.</p></article>
+   </div>
+  </section>
+  <section className="section v8-prose"><h2>Our vision.</h2><p>We look beyond a CV. What motivates someone, what working environment suits them and what does an employer actually need? We believe in personal contact, clear agreements and lasting matches.</p><a className="button" href="/en/contact">Get in touch</a></section>
+ </>;
+}
