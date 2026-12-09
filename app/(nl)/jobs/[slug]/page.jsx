@@ -14,16 +14,47 @@ export async function generateMetadata({ params }) {
 
   const base = 'https://www.dehaanrecruitment.com';
   const path = '/jobs/' + encodeURIComponent(slug);
+  const url = base + path;
+  const title = j.title + ' | DeHaan Recruitment';
+
+  const description = (j.description || j.title)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
 
   return {
-    title: j.title + ' | DeHaan Recruitment',
-    description: (j.description || j.title).slice(0, 160),
+    title,
+    description,
+
     alternates: {
-      canonical: base + path,
+      canonical: url,
       languages: {
-        nl: base + path,
+        nl: url,
         en: base + '/en' + path
       }
+    },
+
+    openGraph: {
+      title,
+      description,
+      url,
+      siteName: 'DeHaan Recruitment',
+      locale: 'nl_NL',
+      type: 'website',
+      images: [
+        {
+          url: base + '/og-image.png',
+          alt: 'DeHaan Recruitment - ' + j.title
+        }
+      ]
+    },
+
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [base + '/og-image.png']
     }
   };
 }
