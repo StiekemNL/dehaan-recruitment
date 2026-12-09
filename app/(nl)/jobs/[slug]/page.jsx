@@ -16,6 +16,7 @@ export async function generateMetadata({ params }) {
   const path = '/jobs/' + encodeURIComponent(slug);
   const url = base + path;
   const title = j.title + ' | DeHaan Recruitment';
+  const image = base + '/og-image.png?v=2';
 
   const description = (j.description || j.title)
     .replace(/<[^>]*>/g, ' ')
@@ -44,7 +45,8 @@ export async function generateMetadata({ params }) {
       type: 'website',
       images: [
         {
-          url: base + '/og-image.png',
+          url: image,
+          type: 'image/png',
           alt: 'DeHaan Recruitment - ' + j.title
         }
       ]
@@ -54,7 +56,7 @@ export async function generateMetadata({ params }) {
       card: 'summary_large_image',
       title,
       description,
-      images: [base + '/og-image.png']
+      images: [image]
     }
   };
 }
