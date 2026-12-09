@@ -44,3 +44,6 @@
 @media(max-width:600px){.search.job-filter{grid-template-columns:1fr;}.job-filter-actions .button{width:auto;}}
 
 .candidate-admin-detail{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:start}.candidate-admin-detail>div{align-content:start}.candidate-admin-detail .detail-long{grid-column:1/-1}.candidate-admin-detail .detail-long strong{white-space:pre-wrap;font-weight:400}.candidate-admin-detail .detail-long{padding:12px;background:#f5f7fa;border-radius:6px}
+
+/* About team */
+.about-team{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:24px}.about-team article{min-width:0}.about-team img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 30%;border-radius:5px}.about-team h3{margin:18px 0 6px}.about-team small{display:block;margin-top:6px;color:#596474}.about-role{color:#a84917;font-weight:700;margin-bottom:12px}@media(max-width:700px){.about-team{grid-template-columns:1fr}}
