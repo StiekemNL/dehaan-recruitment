@@ -18,13 +18,20 @@ export const metadata = {
     siteName: "DeHaan Recruitment",
     locale: "nl_NL",
     type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        alt: "DeHaan Recruitment - Jouw volgende carrièrestap begint hier.",
+      },
+    ],
   },
 
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "DeHaan Recruitment | Jouw volgende carrièrestap",
     description:
       "Ontdek actuele vacatures en vind de baan die bij jouw ambities past.",
+    images: ["/og-image.png"],
   },
 
   robots: {
