@@ -1,0 +1,8 @@
+import {publicJobs} from '../../../../lib/db';
+import JobCard from '../../../components/job-card';
+import {notFound} from 'next/navigation';
+export const dynamic='force-dynamic';
+const sectors={sales:['Sales & Marketing','Sales vacatures','Bekijk functies in verkoop, accountmanagement en marketing. Vergelijk de werkzaamheden, locatie en arbeidsvoorwaarden per vacature.'],techniek:['Engineering & Techniek','Technische vacatures','Bekijk technische functies en vergelijk de gevraagde opleiding, ervaring en werklocatie.'],retail:['Retail','Retail vacatures','Bekijk functies in winkels, verkoop en retailmanagement. Vergelijk arbeidsduur en verantwoordelijkheden.'],logistiek:['Logistiek & Transport','Logistieke vacatures','Bekijk functies in logistiek en transport. Controleer per vacature de werktijden, locatie en vereisten.']};
+async function get(sector){const info=sectors[sector];if(!info)notFound();return {info,jobs:(await publicJobs()).filter(j=>j.category===info[0])};}
+export async function generateMetadata({params}){const {sector}=await params;const {info,jobs}=await get(sector);return {title:info[1]+' | DeHaan Recruitment',description:info[2],alternates:{canonical:'/vacatures/'+sector},robots:{index:process.env.PUBLIC_INDEXING==='true'&&jobs.length>0,follow:process.env.PUBLIC_INDEXING==='true'}};}
+export default async function Page({params}){const {sector}=await params;const {info,jobs}=await get(sector);return <section className="section"><a href="/jobs">Alle vacatures</a><h1>{info[1]}</h1><p>{info[2]}</p><div className="cards">{jobs.map(j=><JobCard key={j.id} j={j} en={false}/>)}</div>{!jobs.length&&<p>Momenteel geen vacatures in deze branche.</p>}<p><a href="/apply">Open sollicitatie</a></p></section>;}
