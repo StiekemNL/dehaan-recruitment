@@ -6,10 +6,13 @@ import {
   getSeoOverview,
   getSeoQuota,
   getSeoHistory,
+  getSeoQueue,
+  prepareGoogleQueue,
   runGoogleIndexingBatch
 } from './actions';
 
-const BASE_URL = 'https://www.dehaanrecruitment.com';
+const BASE_URL =
+  'https://www.dehaanrecruitment.com';
 
 const panel = {
   background: '#ffffff',
@@ -22,7 +25,6 @@ const panel = {
 
 const heading = {
   fontSize: 20,
-  lineHeight: 1.4,
   fontWeight: 600,
   margin: '0 0 12px'
 };
@@ -49,9 +51,15 @@ const cell = {
 const grid = {
   display: 'grid',
   gridTemplateColumns:
-    'repeat(auto-fit, minmax(180px, 1fr))',
+    'repeat(auto-fit, minmax(160px, 1fr))',
   gap: 14,
   marginBottom: 20
+};
+
+const selectStyle = {
+  padding: 10,
+  border: '1px solid #cbd5e1',
+  borderRadius: 6
 };
 
 const STATUS_LABELS = {
@@ -59,7 +67,19 @@ const STATUS_LABELS = {
   processing: 'In verwerking',
   accepted: 'Geaccepteerd',
   failed: 'Mislukt',
-  skipped: 'Overgeslagen'
+  skipped: 'Overgeslagen',
+  cancelled: 'Geannuleerd'
+};
+
+const EMPTY_QUEUE = {
+  total: 0,
+  pending: 0,
+  processing: 0,
+  accepted: 0,
+  failed: 0,
+  cancelled: 0,
+  ready: 0,
+  retryExhausted: 0
 };
 
 function formatDate(value) {
@@ -91,7 +111,7 @@ function StatCard({
       </div>
 
       <div style={{
-        fontSize: 30,
+        fontSize: 28,
         fontWeight: 700,
         color: color || '#0f172a',
         margin: '8px 0'
@@ -117,7 +137,8 @@ function StatusLabel({ status }) {
     failed: '#dc2626',
     processing: '#2563eb',
     pending: '#b45309',
-    skipped: '#64748b'
+    skipped: '#64748b',
+    cancelled: '#64748b'
   };
 
   return (
@@ -129,21 +150,70 @@ function StatusLabel({ status }) {
   );
 }
 
+function ActionButton({
+  children,
+  onClick,
+  disabled = false,
+  color = '#2563eb'
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        ...button,
+        background: color,
+        opacity: disabled ? 0.5 : 1,
+        cursor: disabled
+          ? 'not-allowed'
+          : 'pointer'
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function SeoPage() {
-  const [overview, setOverview] = useState(null);
-  const [quota, setQuota] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [overview, setOverview] =
+    useState(null);
 
-  const [loading, setLoading] = useState(true);
-  const [running, setRunning] = useState(false);
+  const [quota, setQuota] =
+    useState(null);
 
-  const [roundLimit, setRoundLimit] = useState(180);
-  const [results, setResults] = useState([]);
-  const [processed, setProcessed] = useState(0);
-  const [total, setTotal] = useState(0);
+  const [queue, setQueue] =
+    useState(null);
 
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [history, setHistory] =
+    useState([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [preparing, setPreparing] =
+    useState(false);
+
+  const [running, setRunning] =
+    useState(false);
+
+  const [roundLimit, setRoundLimit] =
+    useState(180);
+
+  const [results, setResults] =
+    useState([]);
+
+  const [processed, setProcessed] =
+    useState(0);
+
+  const [total, setTotal] =
+    useState(0);
+
+  const [message, setMessage] =
+    useState('');
+
+  const [error, setError] =
+    useState('');
 
   const [showExcluded, setShowExcluded] =
     useState(false);
@@ -155,7 +225,41 @@ export default function SeoPage() {
     useState('all');
 
   const stopRequested = useRef(false);
-  const runningRef = useRef(false);
+  const busyRef = useRef(false);
+
+  const googleQueue =
+    queue?.google || EMPTY_QUEUE;
+
+  const indexNowQueue =
+    queue?.indexnow || EMPTY_QUEUE;
+
+  const busy =
+    loading || preparing || running;
+
+  const maximumRound = Math.max(
+    0,
+    Math.min(
+      180,
+      googleQueue.ready,
+      quota?.bulkRemaining || 0
+    )
+  );
+
+  function updateRoundLimit(
+    currentQueue,
+    currentQuota
+  ) {
+    setRoundLimit(
+      Math.max(
+        0,
+        Math.min(
+          180,
+          currentQueue?.google?.ready || 0,
+          currentQuota?.bulkRemaining || 0
+        )
+      )
+    );
+  }
 
   async function loadOverview() {
     setLoading(true);
@@ -166,36 +270,60 @@ export default function SeoPage() {
 
       setOverview(data);
       setQuota(data.quota);
+      setQueue(data.queue);
       setHistory(data.history || []);
 
-      if (data.quota) {
-        setRoundLimit(
-          Math.min(
-            180,
-            data.totalUrls,
-            data.quota.bulkRemaining
-          )
-        );
-      } else {
-        setRoundLimit(0);
-      }
+      updateRoundLimit(
+        data.queue,
+        data.quota
+      );
 
     } catch (err) {
       setError(
         err.message ||
         'SEO-overzicht ophalen mislukt.'
       );
+
     } finally {
       setLoading(false);
     }
   }
 
+  async function refreshStatus() {
+    const [
+      newQuota,
+      newQueue,
+      newHistory
+    ] = await Promise.all([
+      getSeoQuota(),
+      getSeoQueue(),
+      getSeoHistory(500)
+    ]);
+
+    setQuota(newQuota);
+    setQueue(newQueue);
+    setHistory(newHistory);
+
+    updateRoundLimit(
+      newQueue,
+      newQuota
+    );
+
+    return {
+      quota: newQuota,
+      queue: newQueue
+    };
+  }
+
   async function refreshHistory() {
     try {
-      const data = await getSeoHistory(500);
-      setHistory(data);
+      setHistory(
+        await getSeoHistory(500)
+      );
+
     } catch (err) {
       setError(
+        err.message ||
         'Indexeringshistorie vernieuwen mislukt.'
       );
     }
@@ -205,33 +333,85 @@ export default function SeoPage() {
     loadOverview();
   }, []);
 
-  const maximumRound = Math.max(
-    0,
-    Math.min(
-      180,
-      overview?.totalUrls || 0,
-      quota?.bulkRemaining || 0
-    )
-  );
+  async function prepareQueue() {
+    if (busyRef.current) return;
+
+    busyRef.current = true;
+
+    setPreparing(true);
+    setError('');
+    setMessage(
+      'Actieve vacatures worden gecontroleerd...'
+    );
+
+    try {
+      const data =
+        await prepareGoogleQueue();
+
+      setQueue(data.queue);
+      setQuota(data.quota);
+
+      updateRoundLimit(
+        data.queue,
+        data.quota
+      );
+
+      setMessage(
+        `${data.urls} geschikte URL’s gecontroleerd. ` +
+        `${data.queue.google.ready} URL’s staan klaar ` +
+        'voor verwerking. Er zijn geen aanvragen ' +
+        'naar Google verstuurd.'
+      );
+
+    } catch (err) {
+      setError(
+        err.message ||
+        'Wachtrij voorbereiden mislukt.'
+      );
+
+      setMessage(
+        'Voorbereiding onderbroken.'
+      );
+
+      try {
+        await refreshStatus();
+      } catch {
+        // Bestaande gegevens blijven zichtbaar.
+      }
+
+    } finally {
+      setPreparing(false);
+      busyRef.current = false;
+    }
+  }
 
   async function startIndexing() {
     if (
-      runningRef.current ||
-      !overview?.totalUrls ||
-      !quota
+      busyRef.current ||
+      !quota ||
+      !queue
     ) return;
 
-    runningRef.current = true;
+    busyRef.current = true;
+
+    setError('');
 
     try {
-      const currentQuota = await getSeoQuota();
+      const [
+        currentQuota,
+        currentQueue
+      ] = await Promise.all([
+        getSeoQuota(),
+        getSeoQueue()
+      ]);
 
       setQuota(currentQuota);
+      setQueue(currentQueue);
 
       const target = Math.min(
         Number(roundLimit),
         currentQuota.bulkRemaining,
-        overview.totalUrls,
+        currentQueue.google.ready,
         180
       );
 
@@ -240,16 +420,16 @@ export default function SeoPage() {
         target < 1
       ) {
         setError(
-          'Geen beschikbaar bulkquotum.'
+          'Geen beschikbare URL’s of bulkquotum.'
         );
+
         return;
       }
 
       const confirmed = window.confirm(
-        `Wil je maximaal ${target} URL's ` +
-        'aanmelden bij Google? ' +
-        'Controleer ook het werkelijke quotum ' +
-        'in Google Cloud.'
+        `Wil je maximaal ${target} openstaande ` +
+        'URL’s uit de permanente wachtrij verwerken? ' +
+        'Controleer eerst het werkelijke Google Cloud-quotum.'
       );
 
       if (!confirmed) return;
@@ -262,13 +442,11 @@ export default function SeoPage() {
       setResults([]);
       setProcessed(0);
       setTotal(target);
-      setError('');
 
       setMessage(
-        'Indexeringsaanvragen worden verwerkt...'
+        'Permanente wachtrij wordt verwerkt...'
       );
 
-      let offset = 0;
       let attempted = 0;
 
       while (
@@ -282,14 +460,14 @@ export default function SeoPage() {
 
         const batch =
           await runGoogleIndexingBatch(
-            offset,
+            attempted,
             batchLimit,
             batchId
           );
 
         setResults(previous => [
           ...previous,
-          ...batch.results
+          ...(batch.results || [])
         ]);
 
         attempted += batch.processed;
@@ -300,33 +478,59 @@ export default function SeoPage() {
           setQuota(batch.quota);
         }
 
+        if (batch.queue) {
+          setQueue(batch.queue);
+        }
+
         if (batch.stopped) {
           setError(
             batch.stopReason ||
             'Indexering voortijdig gestopt.'
           );
 
-          setMessage('Indexering gestopt.');
-          break;
-        }
-
-        if (
-          batch.completed ||
-          attempted >= target
-        ) {
           setMessage(
-            'Indexeringsronde afgerond.'
+            'Verwerking gestopt. ' +
+            'De wachtrij blijft opgeslagen.'
           );
+
           break;
         }
 
-        if (batch.nextOffset <= offset) {
-          throw new Error(
-            'Geen verdere voortgang mogelijk.'
+        if (batch.waiting) {
+          setMessage(
+            'Geen direct beschikbare URL’s meer. ' +
+            'Uitgestelde of mislukte aanvragen ' +
+            'blijven in de wachtrij.'
           );
+
+          break;
         }
 
-        offset = batch.nextOffset;
+        if (batch.completed) {
+          setMessage(
+            'Alle direct beschikbare URL’s verwerkt.'
+          );
+
+          break;
+        }
+
+        if (attempted >= target) {
+          setMessage(
+            'Het ingestelde maximum voor deze ' +
+            'indexeringsronde is bereikt.'
+          );
+
+          break;
+        }
+
+        if (batch.processed === 0) {
+          setMessage(
+            'Geen verdere voortgang mogelijk. ' +
+            'De wachtrij blijft behouden.'
+          );
+
+          break;
+        }
 
         await new Promise(resolve =>
           setTimeout(resolve, 750)
@@ -335,42 +539,36 @@ export default function SeoPage() {
 
       if (stopRequested.current) {
         setMessage(
-          'Indexering handmatig gestopt.'
+          'Indexering handmatig gestopt. ' +
+          'Openstaande URL’s blijven opgeslagen.'
         );
       }
 
     } catch (err) {
       setError(
-        err.message || 'Indexering mislukt.'
+        err.message ||
+        'Indexering mislukt.'
       );
 
-      setMessage('Indexering onderbroken.');
+      setMessage(
+        'Verwerking onderbroken. ' +
+        'De permanente wachtrij blijft behouden.'
+      );
 
     } finally {
       setRunning(false);
-      runningRef.current = false;
 
       try {
-        const [newQuota, newHistory] =
-          await Promise.all([
-            getSeoQuota(),
-            getSeoHistory(500)
-          ]);
-
-        setQuota(newQuota);
-        setHistory(newHistory);
-
-        setRoundLimit(
-          Math.min(
-            180,
-            overview.totalUrls,
-            newQuota.bulkRemaining
-          )
-        );
+        await refreshStatus();
 
       } catch {
-        // De bestaande resultaten blijven zichtbaar.
+        setError(previous =>
+          previous ||
+          'Actuele wachtrijstatus ophalen mislukt.'
+        );
       }
+
+      busyRef.current = false;
     }
   }
 
@@ -380,7 +578,8 @@ export default function SeoPage() {
 
   const failed = results.filter(
     result =>
-      !result.success && result.attempted
+      !result.success &&
+      result.attempted
   ).length;
 
   const notAttempted = results.filter(
@@ -399,6 +598,14 @@ export default function SeoPage() {
       ? Math.round(
           overview.publicEnglish /
           overview.activeJobs * 100
+        )
+      : 0;
+
+  const queueProgress =
+    googleQueue.total
+      ? Math.round(
+          googleQueue.accepted /
+          googleQueue.total * 100
         )
       : 0;
 
@@ -450,17 +657,13 @@ export default function SeoPage() {
           </p>
         </div>
 
-        <button
-          type="button"
+        <ActionButton
           onClick={loadOverview}
-          disabled={loading || running}
-          style={{
-            ...button,
-            background: '#475569'
-          }}
+          disabled={busy}
+          color="#475569"
         >
           Gegevens vernieuwen
-        </button>
+        </ActionButton>
       </div>
 
       {loading && (
@@ -487,7 +690,9 @@ export default function SeoPage() {
           color: '#92400e'
         }}>
           {overview.warnings.map(warning => (
-            <div key={warning}>{warning}</div>
+            <div key={warning}>
+              {warning}
+            </div>
           ))}
         </div>
       )}
@@ -498,7 +703,7 @@ export default function SeoPage() {
             <StatCard
               label="Actieve vacatures"
               value={overview.activeJobs}
-              detail="Openbare, actieve vacatures"
+              detail="Openbare actieve vacatures"
             />
 
             <StatCard
@@ -528,50 +733,39 @@ export default function SeoPage() {
             </h2>
 
             <div style={grid}>
-              <div>
-                Nederlandse URL’s
-                <div style={{ fontSize: 24 }}>
-                  <strong>
-                    {overview.publicDutch}
-                  </strong>
-                </div>
-                Google Jobs: {overview.dutch}
-              </div>
+              <StatCard
+                label="Nederlandse URL’s"
+                value={overview.publicDutch}
+                detail={
+                  `Google Jobs: ${overview.dutch}`
+                }
+              />
 
-              <div>
-                Engelse URL’s
-                <div style={{ fontSize: 24 }}>
-                  <strong>
-                    {overview.publicEnglish}
-                  </strong>
-                </div>
-                Google Jobs: {overview.english}
-              </div>
+              <StatCard
+                label="Engelse URL’s"
+                value={overview.publicEnglish}
+                detail={
+                  `Google Jobs: ${overview.english}`
+                }
+              />
 
-              <div>
-                Niet vertaald
-                <div style={{ fontSize: 24 }}>
-                  <strong>
-                    {overview.untranslatedJobs}
-                  </strong>
-                </div>
-              </div>
+              <StatCard
+                label="Niet vertaald"
+                value={overview.untranslatedJobs}
+                color="#b45309"
+              />
 
-              <div>
-                Vertalingsdekking
-                <div style={{ fontSize: 24 }}>
-                  <strong>
-                    {translationCoverage}%
-                  </strong>
-                </div>
-
-                <progress
-                  value={translationCoverage}
-                  max={100}
-                  style={{ width: '100%' }}
-                />
-              </div>
+              <StatCard
+                label="Vertalingsdekking"
+                value={`${translationCoverage}%`}
+              />
             </div>
+
+            <progress
+              value={translationCoverage}
+              max={100}
+              style={{ width: '100%' }}
+            />
           </section>
 
           <section style={panel}>
@@ -624,8 +818,9 @@ export default function SeoPage() {
                 </p>
 
                 <p>
-                  Veiligheidsmarge voor automatische
-                  meldingen: {quota.reservedForAutomatic}.
+                  Veiligheidsmarge:
+                  {' '}{quota.reservedForAutomatic}
+                  {' '}aanvragen.
                 </p>
 
                 <small>
@@ -635,9 +830,8 @@ export default function SeoPage() {
               </>
             ) : (
               <p>
-                De interne quotumteller is niet
-                beschikbaar. Bulkindexering is
-                uitgeschakeld.
+                Quotumteller niet beschikbaar.
+                Verwerking is uitgeschakeld.
               </p>
             )}
 
@@ -650,9 +844,9 @@ export default function SeoPage() {
               marginTop: 16
             }}>
               Deze teller registreert uitsluitend
-              aanvragen via onze nieuwe database.
-              Controleer ook het werkelijke verbruik
-              in Google Cloud.
+              aanvragen via onze database.
+              Controleer ook het werkelijke
+              Google Cloud-verbruik.
 
               <div style={{ marginTop: 8 }}>
                 <a
@@ -668,15 +862,135 @@ export default function SeoPage() {
 
           <section style={panel}>
             <h2 style={heading}>
-              Google-bulkindexering
+              Permanente Google-wachtrij
             </h2>
 
-            <p>
-              Meld actieve vacatures met een
-              gegenereerd JobPosting-schema aan.
-            </p>
+            {!queue ? (
+              <p>
+                Wachtrij niet beschikbaar.
+              </p>
+            ) : (
+              <>
+                <div style={grid}>
+                  <StatCard
+                    label="Totaal geregistreerd"
+                    value={googleQueue.total}
+                  />
 
-            <div style={{ marginBottom: 20 }}>
+                  <StatCard
+                    label="Openstaand"
+                    value={googleQueue.pending}
+                    color="#b45309"
+                  />
+
+                  <StatCard
+                    label="Direct beschikbaar"
+                    value={googleQueue.ready}
+                    color="#2563eb"
+                  />
+
+                  <StatCard
+                    label="In verwerking"
+                    value={googleQueue.processing}
+                    color="#2563eb"
+                  />
+
+                  <StatCard
+                    label="Geaccepteerd"
+                    value={googleQueue.accepted}
+                    color="#15803d"
+                  />
+
+                  <StatCard
+                    label="Mislukt"
+                    value={googleQueue.failed}
+                    color="#dc2626"
+                  />
+
+                  <StatCard
+                    label="Geannuleerd"
+                    value={googleQueue.cancelled}
+                  />
+
+                  <StatCard
+                    label="Pogingen uitgeput"
+                    value={googleQueue.retryExhausted}
+                    color="#dc2626"
+                  />
+                </div>
+
+                <progress
+                  value={queueProgress}
+                  max={100}
+                  style={{
+                    width: '100%',
+                    height: 18
+                  }}
+                />
+
+                <p>
+                  {googleQueue.accepted} van
+                  {' '}{googleQueue.total}
+                  {' '}wachtrijregistraties
+                  geaccepteerd ({queueProgress}%).
+                </p>
+              </>
+            )}
+
+            <div style={{
+              background: '#f8fafc',
+              padding: 16,
+              borderRadius: 8,
+              marginTop: 16
+            }}>
+              <h3 style={{
+                fontSize: 16,
+                marginTop: 0
+              }}>
+                1. Wachtrij synchroniseren
+              </h3>
+
+              <p>
+                Controleer alle actieve vacatures.
+                Nieuwe en gewijzigde URL’s worden
+                toegevoegd of bijgewerkt.
+                Ongewijzigde registraties behouden
+                hun bestaande status.
+              </p>
+
+              <ActionButton
+                onClick={prepareQueue}
+                disabled={busy || !queue}
+                color="#475569"
+              >
+                {preparing
+                  ? 'Wachtrij synchroniseren...'
+                  : 'Wachtrij voorbereiden / synchroniseren'}
+              </ActionButton>
+
+              <p style={{
+                fontSize: 12,
+                color: '#64748b'
+              }}>
+                Deze actie verstuurt geen aanvragen
+                naar Google en gebruikt geen
+                Google Indexing-quotum.
+              </p>
+            </div>
+
+            <div style={{
+              background: '#f8fafc',
+              padding: 16,
+              borderRadius: 8,
+              marginTop: 16
+            }}>
+              <h3 style={{
+                fontSize: 16,
+                marginTop: 0
+              }}>
+                2. Openstaande URL’s verwerken
+              </h3>
+
               <label
                 htmlFor="roundLimit"
                 style={{
@@ -696,7 +1010,8 @@ export default function SeoPage() {
                 step={1}
                 value={roundLimit}
                 disabled={
-                  running || maximumRound === 0
+                  busy ||
+                  maximumRound === 0
                 }
                 onChange={event => {
                   const value = Number(
@@ -714,89 +1029,76 @@ export default function SeoPage() {
                   );
                 }}
                 style={{
-                  width: 140,
-                  padding: 10,
-                  border: '1px solid #cbd5e1',
-                  borderRadius: 6
+                  ...selectStyle,
+                  width: 140
                 }}
               />
 
-              <div style={{
+              <p style={{
                 fontSize: 12,
-                color: '#64748b',
-                marginTop: 6
+                color: '#64748b'
               }}>
-                Intern maximum beschikbaar:
+                Beschikbaar voor deze ronde:
                 {' '}{maximumRound} URL’s.
-              </div>
-            </div>
+              </p>
 
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 10
-            }}>
-              <button
-                type="button"
-                onClick={startIndexing}
-                disabled={
-                  running ||
-                  loading ||
-                  !quota ||
-                  roundLimit < 1 ||
-                  maximumRound < 1
-                }
-                style={{
-                  ...button,
-                  opacity:
-                    running ||
-                    loading ||
+              <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 10
+              }}>
+                <ActionButton
+                  onClick={startIndexing}
+                  disabled={
+                    busy ||
                     !quota ||
+                    !queue ||
                     roundLimit < 1 ||
                     maximumRound < 1
-                      ? 0.5
-                      : 1
-                }}
-              >
-                {running
-                  ? 'Bezig met aanmelden...'
-                  : `Maximaal ${roundLimit} URL’s aanmelden`}
-              </button>
-
-              {running && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopRequested.current = true;
-
-                    setMessage(
-                      'Stoppen na huidige batch...'
-                    );
-                  }}
-                  style={{
-                    ...button,
-                    background: '#dc2626'
-                  }}
+                  }
                 >
-                  Indexering stoppen
-                </button>
-              )}
+                  {running
+                    ? 'Wachtrij wordt verwerkt...'
+                    : `Maximaal ${roundLimit} URL’s verwerken`}
+                </ActionButton>
+
+                {running && (
+                  <ActionButton
+                    color="#dc2626"
+                    onClick={() => {
+                      stopRequested.current = true;
+
+                      setMessage(
+                        'Stoppen na huidige batch...'
+                      );
+                    }}
+                  >
+                    Verwerking stoppen
+                  </ActionButton>
+                )}
+              </div>
+
+              <p style={{
+                fontSize: 12,
+                color: '#64748b'
+              }}>
+                Een volgende ronde gaat verder
+                met beschikbare wachtrij-items.
+                Acceptatie door Google is geen
+                garantie op daadwerkelijke indexering.
+              </p>
             </div>
 
-            <p style={{
-              fontSize: 12,
-              color: '#64748b'
-            }}>
-              Acceptatie door de API is geen
-              garantie op daadwerkelijke indexering.
-              Een nieuwe ronde begint momenteel
-              opnieuw bij de eerste URL.
-            </p>
-
             {message && (
-              <p style={{ fontWeight: 600 }}>
+              <div style={{
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: 6,
+                padding: 14,
+                marginTop: 16
+              }}>
                 {message}
-              </p>
+              </div>
             )}
 
             {total > 0 && (
@@ -804,8 +1106,12 @@ export default function SeoPage() {
                 background: '#f8fafc',
                 padding: 16,
                 borderRadius: 8,
-                marginTop: 20
+                marginTop: 16
               }}>
+                <h3 style={{ marginTop: 0 }}>
+                  Voortgang huidige ronde
+                </h3>
+
                 <progress
                   value={processed}
                   max={total}
@@ -816,8 +1122,9 @@ export default function SeoPage() {
                 />
 
                 <p>
-                  {processed} van {total} URL’s
-                  verwerkt ({progress}%)
+                  {processed} van {total}
+                  {' '}aanvragen uitgevoerd
+                  ({progress}%).
                 </p>
 
                 <div style={{
@@ -825,20 +1132,66 @@ export default function SeoPage() {
                   gap: 24,
                   flexWrap: 'wrap'
                 }}>
-                  <strong style={{ color: '#15803d' }}>
+                  <strong style={{
+                    color: '#15803d'
+                  }}>
                     Geaccepteerd: {successful}
                   </strong>
 
-                  <strong style={{ color: '#dc2626' }}>
+                  <strong style={{
+                    color: '#dc2626'
+                  }}>
                     Mislukt: {failed}
                   </strong>
 
-                  <strong style={{ color: '#64748b' }}>
+                  <strong style={{
+                    color: '#64748b'
+                  }}>
                     Niet uitgevoerd: {notAttempted}
                   </strong>
                 </div>
               </div>
             )}
+          </section>
+
+          <section style={panel}>
+            <h2 style={heading}>
+              IndexNow
+            </h2>
+
+            <div style={grid}>
+              <StatCard
+                label="Geregistreerd"
+                value={indexNowQueue.total}
+              />
+
+              <StatCard
+                label="Openstaand"
+                value={indexNowQueue.pending}
+                color="#b45309"
+              />
+
+              <StatCard
+                label="Geaccepteerd"
+                value={indexNowQueue.accepted}
+                color="#15803d"
+              />
+
+              <StatCard
+                label="Mislukt"
+                value={indexNowQueue.failed}
+                color="#dc2626"
+              />
+            </div>
+
+            <p style={{
+              color: '#64748b',
+              fontSize: 13
+            }}>
+              De permanente IndexNow-wachtrij is
+              voorbereid. Verwerking via deze
+              wachtrij wordt nog aangesloten.
+            </p>
           </section>
 
           <section style={panel}>
@@ -853,20 +1206,16 @@ export default function SeoPage() {
             </p>
 
             {overview.excludedCount > 0 && (
-              <button
-                type="button"
+              <ActionButton
+                color="#475569"
                 onClick={() =>
                   setShowExcluded(!showExcluded)
                 }
-                style={{
-                  ...button,
-                  background: '#475569'
-                }}
               >
                 {showExcluded
                   ? 'Overzicht verbergen'
                   : 'Uitgesloten vacatures bekijken'}
-              </button>
+              </ActionButton>
             )}
 
             {showExcluded && (
@@ -988,12 +1337,12 @@ export default function SeoPage() {
 
           <section style={panel}>
             <h2 style={heading}>
-              Indexeringshistorie
+              Permanente indexeringshistorie
             </h2>
 
             <p>
-              Permanent opgeslagen aanvragen
-              vanuit Supabase.
+              Alle opgehaalde aanvragen vanuit
+              de Supabase-indexeringshistorie.
             </p>
 
             <div style={{
@@ -1008,11 +1357,7 @@ export default function SeoPage() {
                 onChange={event =>
                   setProviderFilter(event.target.value)
                 }
-                style={{
-                  padding: 10,
-                  border: '1px solid #cbd5e1',
-                  borderRadius: 6
-                }}
+                style={selectStyle}
               >
                 <option value="all">
                   Alle zoekmachines
@@ -1033,11 +1378,7 @@ export default function SeoPage() {
                 onChange={event =>
                   setHistoryFilter(event.target.value)
                 }
-                style={{
-                  padding: 10,
-                  border: '1px solid #cbd5e1',
-                  borderRadius: 6
-                }}
+                style={selectStyle}
               >
                 <option value="all">
                   Alle statussen
@@ -1052,17 +1393,13 @@ export default function SeoPage() {
                 )}
               </select>
 
-              <button
-                type="button"
+              <ActionButton
                 onClick={refreshHistory}
-                disabled={running}
-                style={{
-                  ...button,
-                  background: '#475569'
-                }}
+                disabled={busy}
+                color="#475569"
               >
                 Historie vernieuwen
-              </button>
+              </ActionButton>
             </div>
 
             <p style={{
