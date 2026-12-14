@@ -3,24 +3,28 @@ import {db,admin} from '../../lib/db';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {sections} from './sections';
-import {notifyIndexNow,isPublicJob} from '../../lib/indexnow';
-import {notifyGoogleIndexing} from '../../lib/google-indexing';
-import {buildJobSchema} from '../../lib/job-schema';
+import {notifyIndexNow} from '../../lib/indexnow';
+import {getGoogleIndexingUrls} from '../../lib/google-indexing';
+import {enqueueUrl,getJobContentHash} from '../../lib/seo-queue';
 
 const INDEX_FIELDS='id,slug,status,internal_only,closing_date,published_at,title,description,responsibilities,requirements,benefits,country,city,workplace_type,employment_type,show_salary,salary_min,salary_max,salary_currency,salary_period,salary_type,salary_amount,title_en,description_en,responsibilities_en,requirements_en,benefits_en';
-function eligibleGoogleJob(job){
-  if(!isPublicJob(job))return false;
-  const en={...job};
-  for(const field of ['title','description','responsibilities','requirements','benefits'])en[field]=job[field+'_en']||job[field];
-  return Boolean(buildJobSchema(job,false)&&buildJobSchema(en,true));
-}
+
 async function notifySearchEngines(previous,current){
   const tasks=[notifyIndexNow(previous,current)];
   if(process.env.PUBLIC_INDEXING==='true'){
-    if(eligibleGoogleJob(previous)&&(!eligibleGoogleJob(current)||previous.slug!==current.slug))tasks.push(notifyGoogleIndexing(previous,'URL_DELETED'));
-    if(eligibleGoogleJob(current))tasks.push(notifyGoogleIndexing(current,'URL_UPDATED'));
+    const before=new Set(getGoogleIndexingUrls(previous,'URL_UPDATED'));
+    const after=new Set(getGoogleIndexingUrls(current,'URL_UPDATED'));
+    for(const url of before){
+      if(!after.has(url))tasks.push(Promise.resolve().then(()=>enqueueUrl({url,provider:'google',jobId:previous.id,type:'URL_DELETED',contentHash:getJobContentHash(previous,url,'URL_DELETED'),priority:10})));
+    }
+    for(const url of after){
+      tasks.push(Promise.resolve().then(()=>enqueueUrl({url,provider:'google',jobId:current.id,type:'URL_UPDATED',contentHash:getJobContentHash(current,url,'URL_UPDATED'),priority:20})));
+    }
   }
-  await Promise.allSettled(tasks);
+  const results=await Promise.allSettled(tasks);
+  for(const result of results){
+    if(result.status==='rejected')console.error('SEO notification enqueue failed:',result.reason?.message||'Unknown error');
+  }
 }
 
 export async function login(form){const s=await db();const {error}=await s.auth.signInWithPassword({email:String(form.get('email')),password:String(form.get('password'))});if(error)redirect('/admin/login?error=login');const {data}=await s.rpc('is_recruitment_admin');if(!data){await s.auth.signOut();redirect('/admin/login?error=denied')}redirect('/admin');}
