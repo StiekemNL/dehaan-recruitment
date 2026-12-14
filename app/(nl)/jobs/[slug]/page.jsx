@@ -2,6 +2,7 @@
 import VacancyContent from '../../../components/vacancy-content';
 import { publicJobs } from '../../../../lib/db';
 import { buildJobSchema } from '../../../../lib/job-schema';
+import { jobMetadata } from '../../../../lib/job-seo';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -12,53 +13,7 @@ export async function generateMetadata({ params }) {
 
   if (!j) return {};
 
-  const base = 'https://www.dehaanrecruitment.com';
-  const path = '/jobs/' + encodeURIComponent(slug);
-  const url = base + path;
-  const title = j.title + ' | DeHaan Recruitment';
-  const image = base + '/og-image.png?v=2';
-
-  const description = (j.description || j.title)
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
-
-  return {
-    title,
-    description,
-
-    alternates: {
-      canonical: url,
-      languages: {
-        nl: url,
-        en: base + '/en' + path
-      }
-    },
-
-    openGraph: {
-      title,
-      description,
-      url,
-      siteName: 'DeHaan Recruitment',
-      locale: 'nl_NL',
-      type: 'website',
-      images: [
-        {
-          url: image,
-          type: 'image/png',
-          alt: 'DeHaan Recruitment - ' + j.title
-        }
-      ]
-    },
-
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [image]
-    }
-  };
+  return jobMetadata(j, false);
 }
 
 export default async function Job({ params }) {
@@ -69,6 +24,8 @@ export default async function Job({ params }) {
 
   const schema = buildJobSchema(j, false);
 
+  const related=(await publicJobs(undefined, 'nl')).filter(x=>x.id!==j.id && (x.category===j.category || x.city===j.city)).slice(0,4);
+  const breadcrumb={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:'https://www.dehaanrecruitment.com/'},{'@type':'ListItem',position:2,name:'Vacatures',item:'https://www.dehaanrecruitment.com/jobs'},{'@type':'ListItem',position:3,name:j.title,item:'https://www.dehaanrecruitment.com/jobs/'+encodeURIComponent(j.slug)}]};
   return (
     <section className="section vacancy-detail">
       {schema && (
@@ -80,7 +37,9 @@ export default async function Job({ params }) {
         />
       )}
 
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(breadcrumb).replace(/</g,'\\u003c')}} />
       <VacancyContent j={j} en={false} />
+      {related.length>0&&<div className="vd-shell"><h2>Vergelijkbare vacatures</h2><ul>{related.map(x=><li key={x.id}><a href={'/jobs/'+encodeURIComponent(x.slug)}>{x.title} – {x.city}</a></li>)}</ul></div>}
     </section>
   );
 }
