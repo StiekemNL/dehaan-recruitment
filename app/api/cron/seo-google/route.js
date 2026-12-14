@@ -1,6 +1,11 @@
+
 import 'server-only';
 
-import { timingSafeEqual } from 'node:crypto';
+import {
+  timingSafeEqual,
+  randomUUID
+} from 'node:crypto';
+
 import { NextResponse } from 'next/server';
 
 import {
@@ -25,32 +30,19 @@ const MAX_RUNTIME_MS = 180000;
 function isAuthorized(request) {
   const secret = process.env.CRON_SECRET;
 
-  if (!secret) {
-    return false;
-  }
+  if (!secret) return false;
 
   const authorization =
     request.headers.get('authorization') || '';
 
-  const expected = `Bearer ${secret}`;
+  const received = Buffer.from(authorization);
+  const expected = Buffer.from(`Bearer ${secret}`);
 
-  const receivedBuffer =
-    Buffer.from(authorization);
-
-  const expectedBuffer =
-    Buffer.from(expected);
-
-  if (
-    receivedBuffer.length !==
-    expectedBuffer.length
-  ) {
+  if (received.length !== expected.length) {
     return false;
   }
 
-  return timingSafeEqual(
-    receivedBuffer,
-    expectedBuffer
-  );
+  return timingSafeEqual(received, expected);
 }
 
 function json(data, status = 200) {
@@ -64,10 +56,6 @@ function json(data, status = 200) {
 
 export async function GET(request) {
   if (!process.env.CRON_SECRET) {
-    console.error(
-      'SEO cron configuration missing'
-    );
-
     return json({
       success: false,
       message: 'Cron configuration missing'
@@ -82,12 +70,16 @@ export async function GET(request) {
   }
 
   const startedAt = Date.now();
+  const batchId = randomUUID();
 
   let processed = 0;
   let accepted = 0;
   let failed = 0;
   let cancelled = 0;
   let refreshed = 0;
+
+  let automaticProcessed = 0;
+  let bulkProcessed = 0;
 
   let stopped = false;
   let stopReason = null;
@@ -102,96 +94,91 @@ export async function GET(request) {
     const initialQueue =
       await getQueueSummary();
 
-    if (initialQuota.bulkRemaining <= 0) {
+    if (
+      initialQuota.remaining <= 0 ||
+      initialQueue.google.ready <= 0
+    ) {
       return json({
         success: true,
         skipped: true,
-        reason: 'Daily bulk quota reached',
+        reason: initialQuota.remaining <= 0
+          ? 'Daily quota reached'
+          : 'No eligible queue entries',
         releasedLocks,
         quota: initialQuota,
         queue: initialQueue.google
       });
     }
 
-    if (initialQueue.google.ready <= 0) {
-      return json({
-        success: true,
-        skipped: true,
-        reason: 'No eligible queue entries',
-        releasedLocks,
-        quota: initialQuota,
-        queue: initialQueue.google
-      });
-    }
+    // Urgent requests first, regular bulk second.
+    for (const source of ['automatic', 'bulk']) {
+      if (stopped) break;
 
-    const target = Math.min(
-      MAX_REQUESTS_PER_RUN,
-      initialQuota.bulkRemaining,
-      initialQueue.google.ready
-    );
+      while (processed < MAX_REQUESTS_PER_RUN) {
+        if (
+          Date.now() - startedAt >=
+          MAX_RUNTIME_MS
+        ) {
+          stopped = true;
+          stopReason = 'Runtime safety limit reached';
+          break;
+        }
 
-    const batchId = crypto.randomUUID();
+        const quota =
+          await getGoogleDailyUsage();
 
-    while (processed < target) {
-      if (
-        Date.now() - startedAt >=
-        MAX_RUNTIME_MS
-      ) {
-        stopped = true;
+        const available = source === 'bulk'
+          ? quota.bulkRemaining
+          : quota.remaining;
 
-        stopReason =
-          'Runtime safety limit reached';
+        if (available <= 0) break;
 
-        break;
-      }
-
-      const limit = Math.min(
-        BATCH_SIZE,
-        target - processed
-      );
-
-      const result =
-        await processGoogleQueue(
-          publishGoogleQueueEntry,
-          {
-            limit,
-            batchId,
-            source: 'bulk'
-          }
+        const limit = Math.min(
+          BATCH_SIZE,
+          MAX_REQUESTS_PER_RUN - processed,
+          available
         );
 
-      processed += result.processed || 0;
-      accepted += result.successful || 0;
-      failed += result.failed || 0;
-      cancelled += result.cancelled || 0;
-      refreshed += result.refreshed || 0;
+        const result =
+          await processGoogleQueue(
+            publishGoogleQueueEntry,
+            {
+              limit,
+              batchId,
+              source
+            }
+          );
 
-      if (result.stopped) {
-        stopped = true;
+        const count = result.processed || 0;
 
-        stopReason =
-          result.stopReason ||
-          'Queue processing stopped';
+        processed += count;
+        accepted += result.successful || 0;
+        failed += result.failed || 0;
+        cancelled += result.cancelled || 0;
+        refreshed += result.refreshed || 0;
 
-        break;
-      }
+        if (source === 'automatic') {
+          automaticProcessed += count;
+        } else {
+          bulkProcessed += count;
+        }
 
-      if (
-        result.completed ||
-        result.waiting ||
-        result.queue?.google?.ready === 0
-      ) {
-        break;
-      }
+        if (result.stopped) {
+          stopped = true;
+          stopReason =
+            result.stopReason ||
+            'Queue processing stopped';
+          break;
+        }
 
-      if (result.processed === 0) {
-        break;
-      }
-
-      if (
-        result.quota?.bulkRemaining <= 0
-      ) {
-        break;
+        if (
+          result.modeExhausted ||
+          result.completed ||
+          result.waiting ||
+          count === 0
+        ) {
+          break;
+        }
       }
     }
 
@@ -210,6 +197,9 @@ export async function GET(request) {
       failed,
       cancelled,
       refreshed,
+
+      automaticProcessed,
+      bulkProcessed,
       releasedLocks,
 
       stopped,
@@ -219,7 +209,6 @@ export async function GET(request) {
         Date.now() - startedAt,
 
       quota,
-
       queue: queue.google
     };
 
@@ -247,6 +236,9 @@ export async function GET(request) {
       failed,
       cancelled,
       refreshed,
+
+      automaticProcessed,
+      bulkProcessed,
 
       message:
         'Automatic Google processing failed',
