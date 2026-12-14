@@ -4,11 +4,17 @@ import { createClient } from '@supabase/supabase-js';
 import { admin } from '../../../lib/db';
 
 import {
-  bulkGoogleIndexing,
   getGoogleIndexingUrls,
   hasEnglishTranslation,
-  getGoogleDailyUsage
+  getGoogleDailyUsage,
+  publishGoogleQueueEntry
 } from '../../../lib/google-indexing';
+
+import {
+  enqueueGoogleJobs,
+  getQueueSummary,
+  processGoogleQueue
+} from '../../../lib/seo-queue';
 
 import { isPublicJob } from '../../../lib/indexnow';
 
@@ -303,11 +309,13 @@ export async function getSeoOverview() {
   const [
     quotaResult,
     historyResult,
-    summaryResult
+    summaryResult,
+    queueResult
   ] = await Promise.allSettled([
     getGoogleDailyUsage(),
     readIndexingHistory(100),
-    readHistorySummary()
+    readHistorySummary(),
+    getQueueSummary()
   ]);
 
   const warnings = [];
@@ -327,6 +335,12 @@ export async function getSeoOverview() {
   if (summaryResult.status === 'rejected') {
     warnings.push(
       'Indexeringsstatistieken niet beschikbaar.'
+    );
+  }
+
+  if (queueResult.status === 'rejected') {
+    warnings.push(
+      'Permanente indexeringswachtrij niet beschikbaar.'
     );
   }
 
@@ -370,6 +384,11 @@ export async function getSeoOverview() {
         ? summaryResult.value
         : null,
 
+    queue:
+      queueResult.status === 'fulfilled'
+        ? queueResult.value
+        : null,
+
     warnings
   };
 }
@@ -395,11 +414,42 @@ export async function getSeoQuota() {
   return await getGoogleDailyUsage();
 }
 
+export async function getSeoQueue() {
+  await admin();
+
+  return await getQueueSummary();
+}
+
+export async function prepareGoogleQueue() {
+  await admin();
+
+  const jobs = await getEligibleJobs();
+
+  const prepared = await enqueueGoogleJobs(
+    jobs,
+    100
+  );
+
+  const [queue, quota] = await Promise.all([
+    getQueueSummary(),
+    getGoogleDailyUsage()
+  ]);
+
+  return {
+    jobs: prepared.jobs,
+    urls: prepared.urls,
+    queue,
+    quota
+  };
+}
+
 export async function runGoogleIndexingBatch(
   offset = 0,
   limit = 5,
   batchId = null
 ) {
+  await admin();
+
   if (
     !Number.isInteger(offset) ||
     offset < 0
@@ -433,30 +483,31 @@ export async function runGoogleIndexingBatch(
     );
   }
 
-  const jobs = await getEligibleJobs();
-
-  const result = await bulkGoogleIndexing(
-    jobs,
-    offset,
+  const result = await processGoogleQueue(
+    publishGoogleQueueEntry,
     {
       limit,
-      batchId
+      batchId,
+      source: 'bulk'
     }
   );
 
-  let quota = null;
-
-  try {
-    quota = await getGoogleDailyUsage();
-  } catch (error) {
-    console.error(
-      'SEO quota refresh failed:',
-      error.message
-    );
-  }
+  const queueEmpty =
+    result.queue.google.ready === 0;
 
   return {
     ...result,
-    quota
+
+    total:
+      result.queue.google.total,
+
+    nextOffset:
+      offset + result.processed,
+
+    completed:
+      result.completed || queueEmpty,
+
+    waiting:
+      queueEmpty && !result.completed
   };
 }
