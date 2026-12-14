@@ -17,7 +17,7 @@ function eligibleGoogleJob(job){
 async function notifySearchEngines(previous,current){
   const tasks=[notifyIndexNow(previous,current)];
   if(process.env.PUBLIC_INDEXING==='true'){
-    if(eligibleGoogleJob(previous)&&(!isPublicJob(current)||previous.slug!==current.slug))tasks.push(notifyGoogleIndexing(previous,'URL_DELETED'));
+    if(eligibleGoogleJob(previous)&&(!eligibleGoogleJob(current)||previous.slug!==current.slug))tasks.push(notifyGoogleIndexing(previous,'URL_DELETED'));
     if(eligibleGoogleJob(current))tasks.push(notifyGoogleIndexing(current,'URL_UPDATED'));
   }
   await Promise.allSettled(tasks);
