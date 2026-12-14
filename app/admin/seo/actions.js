@@ -1,26 +1,39 @@
 'use server';
 
+import { createClient } from '@supabase/supabase-js';
 import { admin } from '../../../lib/db';
 
 import {
   bulkGoogleIndexing,
   getGoogleIndexingUrls,
-  hasEnglishTranslation
+  hasEnglishTranslation,
+  getGoogleDailyUsage
 } from '../../../lib/google-indexing';
 
 import { isPublicJob } from '../../../lib/indexnow';
 
 const BASE_URL = 'https://www.dehaanrecruitment.com';
 
+function getSeoDatabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+
+  if (!url || !key) {
+    throw new Error(
+      'SEO databaseconfiguratie ontbreekt.'
+    );
+  }
+
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
+}
+
 async function getEligibleJobs() {
   const s = await admin();
-
-  const { data: allowed, error: authError } =
-    await s.rpc('is_recruitment_admin');
-
-  if (authError || allowed !== true) {
-    throw new Error('Geen toegang tot SEO-beheer.');
-  }
 
   const jobs = [];
   const pageSize = 500;
@@ -131,6 +144,111 @@ function getExclusionReasons(job) {
   return reasons;
 }
 
+async function readIndexingHistory(limit = 100) {
+  const s = getSeoDatabase();
+
+  const { data, error } = await s
+    .from('seo_indexing_history')
+    .select(`
+      id,
+      job_id,
+      url,
+      provider,
+      notification_type,
+      status,
+      http_status,
+      response_message,
+      source,
+      batch_id,
+      attempt_count,
+      created_at,
+      requested_at,
+      completed_at
+    `)
+    .order('created_at', {
+      ascending: false
+    })
+    .limit(limit);
+
+  if (error) {
+    console.error(
+      'SEO history query failed:',
+      error.code
+    );
+
+    throw new Error(
+      'Indexeringshistorie ophalen mislukt.'
+    );
+  }
+
+  return data || [];
+}
+
+async function readHistorySummary() {
+  const s = getSeoDatabase();
+
+  const statuses = [
+    'pending',
+    'processing',
+    'accepted',
+    'failed',
+    'skipped'
+  ];
+
+  const providers = [
+    'google',
+    'indexnow'
+  ];
+
+  const entries = await Promise.all(
+    providers.flatMap(provider =>
+      statuses.map(async status => {
+        const { count, error } = await s
+          .from('seo_indexing_history')
+          .select('id', {
+            count: 'exact',
+            head: true
+          })
+          .eq('provider', provider)
+          .eq('status', status);
+
+        if (error) {
+          throw new Error(
+            'SEO-statistieken ophalen mislukt.'
+          );
+        }
+
+        return {
+          provider,
+          status,
+          count: count || 0
+        };
+      })
+    )
+  );
+
+  const summary = {
+    google: {},
+    indexnow: {}
+  };
+
+  for (const entry of entries) {
+    summary[entry.provider][entry.status] =
+      entry.count;
+  }
+
+  for (const provider of providers) {
+    summary[provider].total =
+      statuses.reduce(
+        (total, status) =>
+          total + summary[provider][status],
+        0
+      );
+  }
+
+  return summary;
+}
+
 export async function getSeoOverview() {
   const jobs = await getEligibleJobs();
 
@@ -182,6 +300,36 @@ export async function getSeoOverview() {
     hasEnglishTranslation
   ).length;
 
+  const [
+    quotaResult,
+    historyResult,
+    summaryResult
+  ] = await Promise.allSettled([
+    getGoogleDailyUsage(),
+    readIndexingHistory(100),
+    readHistorySummary()
+  ]);
+
+  const warnings = [];
+
+  if (quotaResult.status === 'rejected') {
+    warnings.push(
+      'Interne Google-quotumteller niet beschikbaar.'
+    );
+  }
+
+  if (historyResult.status === 'rejected') {
+    warnings.push(
+      'Indexeringshistorie niet beschikbaar.'
+    );
+  }
+
+  if (summaryResult.status === 'rejected') {
+    warnings.push(
+      'Indexeringsstatistieken niet beschikbaar.'
+    );
+  }
+
   return {
     activeJobs: jobs.length,
 
@@ -205,12 +353,52 @@ export async function getSeoOverview() {
       allUrls.size
     ),
 
-    excludedJobs
+    excludedJobs,
+
+    quota:
+      quotaResult.status === 'fulfilled'
+        ? quotaResult.value
+        : null,
+
+    history:
+      historyResult.status === 'fulfilled'
+        ? historyResult.value
+        : [],
+
+    historySummary:
+      summaryResult.status === 'fulfilled'
+        ? summaryResult.value
+        : null,
+
+    warnings
   };
 }
 
+export async function getSeoHistory(
+  limit = 100
+) {
+  await admin();
+
+  const safeLimit =
+    Number.isInteger(limit)
+      ? Math.min(500, Math.max(1, limit))
+      : 100;
+
+  return await readIndexingHistory(
+    safeLimit
+  );
+}
+
+export async function getSeoQuota() {
+  await admin();
+
+  return await getGoogleDailyUsage();
+}
+
 export async function runGoogleIndexingBatch(
-  offset = 0
+  offset = 0,
+  limit = 5,
+  batchId = null
 ) {
   if (
     !Number.isInteger(offset) ||
@@ -221,10 +409,54 @@ export async function runGoogleIndexingBatch(
     );
   }
 
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 5
+  ) {
+    throw new Error(
+      'Ongeldige batchgrootte.'
+    );
+  }
+
+  if (
+    batchId !== null &&
+    (
+      typeof batchId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        batchId
+      )
+    )
+  ) {
+    throw new Error(
+      'Ongeldige bulkronde-ID.'
+    );
+  }
+
   const jobs = await getEligibleJobs();
 
-  return await bulkGoogleIndexing(
+  const result = await bulkGoogleIndexing(
     jobs,
-    offset
+    offset,
+    {
+      limit,
+      batchId
+    }
   );
+
+  let quota = null;
+
+  try {
+    quota = await getGoogleDailyUsage();
+  } catch (error) {
+    console.error(
+      'SEO quota refresh failed:',
+      error.message
+    );
+  }
+
+  return {
+    ...result,
+    quota
+  };
 }
