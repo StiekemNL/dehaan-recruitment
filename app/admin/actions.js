@@ -3,6 +3,7 @@ import {db,admin} from '../../lib/db';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {sections} from './sections';
+import {resolveJobLocation} from '../../lib/job-location';
 import {notifyIndexNow} from '../../lib/indexnow';
 import {getGoogleIndexingUrls} from '../../lib/google-indexing';
 import {enqueueUrl,getJobContentHash} from '../../lib/seo-queue';
@@ -31,6 +32,14 @@ export async function login(form){const s=await db();const {error}=await s.auth.
 export async function logout(){const s=await db();await s.auth.signOut();redirect('/admin/login');}
 export async function save(section,id,form){const s=await admin();const cfg=sections[section];if(!cfg?.fields)throw new Error('Invalid section');const row={};for(const [key,label,type] of cfg.fields){const v=String(form.get(key)??'').trim();row[key]=type==='checkbox'?form.has(key):type==='number'?(v===''?null:Number(v)):type==='array'?v.split(',').map(x=>x.trim()).filter(Boolean):v||null;}if(section==='candidates'&&row.max_travel_time&&!['15 minuten','30 minuten','45 minuten','60 minuten','90 minuten','120 minuten','Onbeperkt'].includes(row.max_travel_time))redirect('/admin/candidates?error=save'+(id?'&edit='+encodeURIComponent(id):''));if(section==='clients'&&row.reference_code){row.reference_code=row.reference_code.toUpperCase();if(!/^[A-Z0-9]{1,12}$/.test(row.reference_code))redirect('/admin/clients?error=save');}if(section==='vacancies'){
  delete row.reference_number;
+ const hint=String(form.get('location_province_hint')??'').trim();
+ const oldLocation=id?await s.from('jobs').select('country,city,province,latitude,longitude,location_resolved').eq('id',id).single():null;
+ if(oldLocation?.error)redirect('/admin/vacancies?error=save&edit='+encodeURIComponent(id));
+ const old=oldLocation?.data;
+ if(!old||old.country!==row.country||old.city!==row.city||hint){
+   Object.assign(row,resolveJobLocation(row.country,row.city,hint));
+ }
+
  const back='/admin/vacancies?error=save'+(id?'&edit='+id:'');
  const {data:c,error}=await s.from('clients').select('relationship_type,company_name').eq('id',row.client_id).single();
  if(error||!c)redirect(back);
